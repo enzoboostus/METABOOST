@@ -119,6 +119,18 @@ interface UserState {
   resetOnboarding: () => void;
 }
 
+// Données propres à un utilisateur : à vider quand on change de compte ou qu'on se déconnecte
+export const BLANK_PROFILE_STATE = { name: '', gender: 'male' as Gender, height: 175, onboardingDone: false, goal: null as any, age: null as number | null, birthDate: '' };
+export const EMPTY_USER_DATA = {
+  measures: [] as BodyMeasure[],
+  initialMeasure: null as BodyMeasure | null,
+  sessions: [] as any[],
+  meals: [] as any[],
+  todaySteps: 0,
+  weekSteps: 0,
+  syncedToSupabase: false,
+};
+
 export const useUserStore = create<UserState>()(
   persist(
     (set, get) => ({
@@ -145,7 +157,12 @@ export const useUserStore = create<UserState>()(
       setProfile: (partial) =>
         set((state) => ({ profile: { ...state.profile, ...partial } })),
 
-      setSupabaseUserId: (id) => set({ supabaseUserId: id }),
+      setSupabaseUserId: (id) =>
+        set((state) =>
+          state.supabaseUserId && state.supabaseUserId !== id
+            ? { supabaseUserId: id, profile: { ...BLANK_PROFILE_STATE }, ...EMPTY_USER_DATA }
+            : { supabaseUserId: id }
+        ),
 
       addMeasure: (measure) => {
         set((state) => ({ measures: [...state.measures, measure] }));
@@ -297,6 +314,11 @@ export const useUserStore = create<UserState>()(
           const { data: { session } } = await supabase.auth.getSession();
           const userId = session?.user?.id;
           if (!userId) { set({ isRestoring: false }); return; }
+          // Autre compte que celui dont les données sont en mémoire : on repart de zéro
+          const previousId = get().supabaseUserId;
+          if (previousId && previousId !== userId) {
+            set({ profile: { ...BLANK_PROFILE_STATE }, ...EMPTY_USER_DATA });
+          }
           set({ supabaseUserId: userId });
 
           // Timeout after 8s — prevents infinite hang when Supabase is paused

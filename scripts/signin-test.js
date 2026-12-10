@@ -42,6 +42,15 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   const body = async () => page.evaluate(() => document.body.innerText);
   const must = async (cond, msg) => { if (!cond) { console.error('ECHEC :', msg, '\nTexte :', JSON.stringify((await body()).slice(0, 200)), '\nErreurs JS :', errors); process.exit(1); } };
 
+  // Données d'un ancien utilisateur laissées sur l'appareil (session expirée) : elles ne doivent pas apparaître chez le suivant
+  await page.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('__seeded')) {
+        localStorage.setItem('__seeded', '1');
+        localStorage.setItem('metaboost-storage', JSON.stringify({ state: { supabaseUserId: 'ancien-utilisateur', profile: { name: 'Ancien', gender: 'male', height: 175, onboardingDone: true, goal: null, age: 30, birthDate: '' }, measures: [{ date: '2026-01-01T00:00:00.000Z', weight: 123.4, waist: 99 }], sessions: [], meals: [] }, version: 0 }));
+      }
+    } catch (e) {}
+  });
   await page.goto('http://localhost:8097/', { waitUntil: 'load' });
   await page.getByText('SE CONNECTER').first().click({ timeout: 20000 });
   await page.getByText('Content de te revoir.').waitFor({ timeout: 10000 }).catch(() => {});
@@ -83,6 +92,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.getByText('Se connecter', { exact: true }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Content de te revoir.'), null, { timeout: 15000 }).catch(() => {});
   await must(!(await body()).includes('Content de te revoir.'), "le bon mot de passe doit faire entrer dans l'application");
+  await must(!(await body()).includes('123.4'), "les données de l'ancien utilisateur ne doivent pas apparaître chez le nouveau");
   await must(!page.url().includes('onboarding'), "l'utilisateur déjà inscrit ne doit plus être sur l'écran d'onboarding : " + page.url());
   await must(otpCalls === 0, "aucun e-mail ne doit être envoyé pour une connexion par mot de passe");
 

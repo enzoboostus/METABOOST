@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet, View, Text, Platform } from 'react-native';
 import { Colors } from '@/constants/theme';
-import { useUserStore } from '@/store/userStore';
+import { useUserStore, EMPTY_USER_DATA } from '@/store/userStore';
 import { supabase } from '@/lib/supabase';
 
 const BLANK_PROFILE = { name: '', gender: 'male' as const, height: 175, onboardingDone: false, goal: null as any, age: null, birthDate: '' };
@@ -49,7 +49,7 @@ function AppInit({ children }: { children: React.ReactNode }) {
         if (!isOAuthCallback) {
           try { if (Platform.OS === 'web') localStorage.clear(); } catch {}
         }
-        useUserStore.setState({ isRestoring: false, supabaseUserId: null, profile: BLANK_PROFILE });
+        useUserStore.setState({ isRestoring: false, supabaseUserId: null, profile: BLANK_PROFILE, ...EMPTY_USER_DATA });
       }
     });
 
