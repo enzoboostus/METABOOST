@@ -19,8 +19,7 @@ export default function AuthCallback() {
 
         const errorParam = url.searchParams.get('error');
         if (errorParam) {
-          const msg = url.searchParams.get('error_description') || errorParam;
-          setMsg(msg);
+          setMsg('La connexion a échoué ou le lien a expiré. Réessaie depuis la page d’accueil.');
           setIsError(true);
           return;
         }
@@ -38,7 +37,7 @@ export default function AuthCallback() {
           if (code) {
             const { data: s2, error: exchErr } = await supabase.auth.exchangeCodeForSession(code);
             if (exchErr) {
-              setMsg(exchErr.message);
+              setMsg('La connexion a échoué ou le lien a expiré. Réessaie depuis la page d’accueil.');
               setIsError(true);
               return;
             }
@@ -79,7 +78,7 @@ export default function AuthCallback() {
         setTimeout(() => { window.location.href = dest; }, 600);
 
       } catch (e: any) {
-        setMsg(e?.message || 'Erreur inattendue.');
+        setMsg('Une erreur est survenue. Réessaie depuis la page d’accueil.');
         setIsError(true);
       }
     })();

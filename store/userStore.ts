@@ -382,18 +382,18 @@ export const useUserStore = create<UserState>()(
 
       // Full logout: clear all user data + Supabase auth session
       logout: async () => {
-        await supabase.auth.signOut();
-        set({
-          profile: { name: '', gender: 'male', height: 175, onboardingDone: false, goal: null, age: null, birthDate: '' },
-          measures: [],
-          initialMeasure: null,
-          sessions: [],
-          meals: [],
-          todaySteps: 0,
-          weekSteps: 0,
-          syncedToSupabase: false,
-          supabaseUserId: null,
-        });
+        // Déconnecte uniquement CET appareil (les autres appareils restent connectés)
+        try {
+          const { error } = await supabase.auth.signOut({ scope: 'local' });
+          if (error) throw error;
+        } catch {
+          // Hors ligne ou erreur : on efface quand même la session de cet appareil
+          try {
+            if (typeof localStorage !== 'undefined') Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k));
+            if (typeof sessionStorage !== 'undefined') Object.keys(sessionStorage).filter((k) => k.startsWith('sb-')).forEach((k) => sessionStorage.removeItem(k));
+          } catch {}
+        }
+        set({ profile: { ...BLANK_PROFILE_STATE }, ...EMPTY_USER_DATA, supabaseUserId: null });
       },
 
       // Dev/test: reset onboarding flag without clearing data

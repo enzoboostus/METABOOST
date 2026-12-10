@@ -5,7 +5,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, Redirect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Flame, TrendingUp, Shield, ChevronRight, ChevronLeft, ScanLine,
@@ -772,10 +772,6 @@ export default function Onboarding() {
     useShallow((s) => ({ setProfile: s.setProfile, addMeasure: s.addMeasure, setInitialMeasure: s.setInitialMeasure, completeOnboarding: s.completeOnboarding, profile: s.profile, supabaseUserId: s.supabaseUserId }))
   );
 
-  // Déjà connecté avec un profil complet : la page d'accueil/connexion ne doit pas s'afficher
-  useEffect(() => {
-    if (step === 'login' && supabaseUserId && profile.onboardingDone) router.replace('/(tabs)/');
-  }, [step, supabaseUserId, profile.onboardingDone]);
 
   useEffect(() => {
     // Retour depuis le callback OAuth → si déjà onboardé, aller directement à l'accueil
@@ -786,7 +782,9 @@ export default function Onboarding() {
       }
       if (profile.name) setUserName(profile.name);
       if (profile.gender) setGender(profile.gender);
-      transitionTo('welcome', false);
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) routeAfterAuth(session.user, 'session');
+      }).catch(() => {});
       return;
     }
 
@@ -1028,6 +1026,9 @@ export default function Onboarding() {
     inputRange: [0, 1],
     outputRange: [0, W - Spacing.lg * 2],
   });
+
+  // Déjà connecté avec un profil complet : la page d'accueil/connexion ne doit pas s'afficher
+  if (step === 'login' && supabaseUserId && profile.onboardingDone) return <Redirect href="/(tabs)/" />;
 
   return (
     <View style={[styles.root, (step === 'login' || step === 'welcome' || step === 'goal') && styles.rootLight, Platform.OS === 'web' && styles.rootWeb]}>

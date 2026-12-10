@@ -23,6 +23,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   let otpCalls = 0;
   let tokenMode = 'normal';
   let logoutOthers = false;
+  let logoutScope = null;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*.supabase.co/**', (r) => {
     const req = r.request(), u = req.url(), m = req.method();
@@ -32,7 +33,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
     if (u.includes('/auth/v1/verify')) {
       return ok({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'remy@exemple.com', app_metadata: {}, user_metadata: { has_password: true }, created_at: new Date().toISOString() } });
     }
-    if (u.includes('/auth/v1/logout')) { if (u.includes('scope=others')) logoutOthers = true; return r.fulfill({ status: 204, headers: cors }); }
+    if (u.includes('/auth/v1/logout')) { const sc = u.match(/scope=(\w+)/); logoutScope = sc ? sc[1] : 'global'; if (sc && sc[1] === 'others') logoutOthers = true; return r.fulfill({ status: 204, headers: cors }); }
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password') && tokenMode === 'offline') return r.abort();
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password') && tokenMode === 'ratelimit') return ok({ code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' }, 429);
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password')) {
@@ -121,9 +122,15 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 
   // Déjà connecté : revenir sur la page d'accueil / connexion renvoie dans l'application
   await page.goto('http://localhost:8097/onboarding', { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.body.innerText.includes("S'INSCRIRE") && document.body.innerText.length > 50, null, { timeout: 15000 }).catch(() => {});
-  await page.waitForTimeout(1500);
-  await must(!(await body()).includes("S'INSCRIRE"), "un utilisateur connecté ne doit plus voir la page d'accueil (retour arrière sécurisé)");
+  await page.getByText('POIDS', { exact: true }).first().waitFor({ timeout: 15000 }).catch(() => {});
+  const back = await body();
+  await must(!back.includes("S'INSCRIRE") && !back.includes('Attempted to navigate') && back.includes('POIDS'), "un utilisateur connecté qui ouvre la page d'accueil doit arriver dans l'application, sans message d'erreur");
+
+  // Déconnexion : seulement CET appareil (les autres restent connectés)
+  await page.getByText('Profil', { exact: true }).first().click();
+  await page.getByText('Se déconnecter').click();
+  await page.getByText('SE CONNECTER').first().waitFor({ timeout: 15000 });
+  await must(logoutScope === 'local', "se déconnecter ne doit déconnecter que cet appareil (scope local), pas tous les autres : " + logoutScope);
 
   // Pas connecté : l'application ne doit pas être accessible
   await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
