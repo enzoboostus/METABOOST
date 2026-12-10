@@ -27,6 +27,9 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
     const ok = (body, status = 200) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     if (u.includes('/auth/v1/otp')) { otpCalls++; return ok({}); }
+    if (u.includes('/auth/v1/verify')) {
+      return ok({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'remy@exemple.com', app_metadata: {}, user_metadata: { has_password: true }, created_at: new Date().toISOString() } });
+    }
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password')) {
       const b = JSON.parse(req.postData() || '{}');
       if (b.password !== 'bon-mot-de-passe') return ok({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
@@ -44,6 +47,26 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.getByText('Content de te revoir.').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Content de te revoir.'), "SE CONNECTER doit ouvrir l'écran e-mail + mot de passe");
 
+  // « Mot de passe oublié » : écran dédié (pas « Crée ton compte »), puis nouveau mot de passe obligatoire
+  await page.getByText('Mot de passe oublié ? Reçois un code par e-mail').click();
+  await page.getByText('Mot de passe oublié.', { exact: true }).waitFor({ timeout: 10000 }).catch(() => {});
+  const forgot = await body();
+  await must(forgot.includes('Mot de passe oublié.') && !forgot.includes('Crée ton compte.') && !forgot.includes('Continuer avec Apple') && !forgot.includes('Continuer avec Google'),
+    "« Mot de passe oublié » doit ouvrir un écran dédié, sans « Crée ton compte » ni boutons Apple/Google");
+  await page.getByPlaceholder('prenom@exemple.com').fill('remy@exemple.com');
+  await page.getByText('Recevoir mon code').click();
+  await page.getByPlaceholder('········').waitFor({ timeout: 10000 });
+  await page.getByPlaceholder('········').fill('12345678');
+  await page.getByText('Valider mon code').click();
+  await page.getByText('Crée ton mot de passe.').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Crée ton mot de passe.'), "après le code d'un mot de passe oublié, il faut créer un nouveau mot de passe, même si le profil existe");
+
+  otpCalls = 0; // la suite teste la connexion par mot de passe : aucun e-mail attendu
+  await page.goto('http://localhost:8097/', { waitUntil: 'load' });
+  await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
+  await page.goto('http://localhost:8097/', { waitUntil: 'load' });
+  await page.getByText('SE CONNECTER').first().click({ timeout: 20000 });
+  await page.getByText('Content de te revoir.').waitFor({ timeout: 10000 }).catch(() => {});
   await page.getByPlaceholder('prenom@exemple.com').fill('remy@exemple.com');
   await page.getByPlaceholder('Ton mot de passe').fill('mauvais');
   await page.getByText('Se connecter', { exact: true }).click();

@@ -1842,7 +1842,7 @@ export default function Onboarding() {
 
                 {/* Retour */}
                 <TouchableOpacity
-                  onPress={() => transitionTo('login')}
+                  onPress={() => transitionTo(forgotMode ? 'signin' : 'login')}
                   activeOpacity={0.7}
                   style={{ alignSelf: 'flex-start', marginBottom: 32, padding: 8, borderRadius: 10, backgroundColor: '#F3F4F6' }}
                 >
@@ -1854,14 +1854,18 @@ export default function Onboarding() {
                   fontSize: 30, fontWeight: '900', color: '#0D1117',
                   letterSpacing: -0.8, lineHeight: 36, marginBottom: 12,
                 }}>
-                  Crée ton compte.
+                  {forgotMode ? 'Mot de passe oublié.' : 'Crée ton compte.'}
                 </Text>
 
                 {/* Sous-titre */}
                 <Text style={{ fontSize: 14, color: '#6B7280', lineHeight: 21, marginBottom: 36 }}>
-                  Pour sauvegarder ton parcours et retrouver tes données partout.
+                  {forgotMode
+                    ? 'Entre ton adresse e-mail : on t’envoie un code pour choisir un nouveau mot de passe.'
+                    : 'Pour sauvegarder ton parcours et retrouver tes données partout.'}
                 </Text>
 
+                {!forgotMode && (
+                <>
                 {/* Continuer avec Apple — désactivé temporairement */}
                 <View style={{ marginBottom: 12 }}>
                   <TouchableOpacity
@@ -1998,6 +2002,9 @@ export default function Onboarding() {
                   <Text style={{ fontSize: 13, color: '#9CA3AF', fontWeight: '500' }}>ou</Text>
                   <View style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
                 </View>
+
+                </>
+                )}
 
                 {/* Continuer avec e-mail */}
                 {!emailOpen ? (
