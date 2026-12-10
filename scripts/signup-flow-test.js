@@ -79,6 +79,18 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   // Écran « Crée ton mot de passe » : obligatoire, vert quand les deux champs sont identiques
   await page.getByText('Crée ton mot de passe.').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Crée ton mot de passe.'), "après le code, l'écran 'Crée ton mot de passe.' doit s'afficher");
+
+  // Abandon : on revient sur la page d'accueil, et S'INSCRIRE ramène à la création du mot de passe
+  await page.reload({ waitUntil: 'load' });
+  await page.getByText("S'INSCRIRE").first().waitFor({ timeout: 20000 });
+  await page.getByText("S'INSCRIRE").first().click();
+  await page.getByText('Crée ton mot de passe.').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Crée ton mot de passe.'), "après un abandon, S'INSCRIRE doit ramener à la création du mot de passe");
+
+  // Gestionnaire de mots de passe iOS : proposer/enregistrer un mot de passe fort
+  const ac1 = (await page.getByPlaceholder('8 caractères minimum').getAttribute('autocomplete')) || '';
+  const ac2 = (await page.getByPlaceholder('Retape-le').getAttribute('autocomplete')) || '';
+  await must(ac1 === 'new-password' && ac2 === 'new-password', "les champs de création de mot de passe doivent rester 'new-password' : " + ac1 + ' / ' + ac2);
   await page.getByText('Continuer', { exact: true }).click({ force: true, timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(500);
   await must(userPwd === null && !(await body()).includes('Bienvenue sur'), 'sans mot de passe, il ne doit pas être possible de continuer');

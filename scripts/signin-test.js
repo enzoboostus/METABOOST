@@ -67,6 +67,11 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.goto('http://localhost:8097/', { waitUntil: 'load' });
   await page.getByText('SE CONNECTER').first().click({ timeout: 20000 });
   await page.getByText('Content de te revoir.').waitFor({ timeout: 10000 }).catch(() => {});
+  // Gestionnaire de mots de passe iOS : les champs doivent rester correctement déclarés
+  const acEmail = (await page.getByPlaceholder('prenom@exemple.com').getAttribute('autocomplete')) || '';
+  const acPwd = (await page.getByPlaceholder('Ton mot de passe').getAttribute('autocomplete')) || '';
+  await must(/email|username/.test(acEmail), "le champ e-mail doit rester déclaré pour le remplissage automatique : " + acEmail);
+  await must(acPwd === 'current-password', "le champ mot de passe doit rester déclaré 'current-password' : " + acPwd);
   await page.getByPlaceholder('prenom@exemple.com').fill('remy@exemple.com');
   await page.getByPlaceholder('Ton mot de passe').fill('mauvais');
   await page.getByText('Se connecter', { exact: true }).click();
@@ -80,6 +85,20 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await must(!(await body()).includes('Content de te revoir.'), "le bon mot de passe doit faire entrer dans l'application");
   await must(!page.url().includes('onboarding'), "l'utilisateur déjà inscrit ne doit plus être sur l'écran d'onboarding : " + page.url());
   await must(otpCalls === 0, "aucun e-mail ne doit être envoyé pour une connexion par mot de passe");
+
+  // Déjà connecté : revenir sur la page d'accueil / connexion renvoie dans l'application
+  await page.goto('http://localhost:8097/onboarding', { waitUntil: 'load' });
+  await page.waitForFunction(() => !document.body.innerText.includes("S'INSCRIRE") && document.body.innerText.length > 50, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await must(!(await body()).includes("S'INSCRIRE"), "un utilisateur connecté ne doit plus voir la page d'accueil (retour arrière sécurisé)");
+
+  // Pas connecté : l'application ne doit pas être accessible
+  await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
+  await page.goto('http://localhost:8097/', { waitUntil: 'load' });
+  await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
+  await page.goto('http://localhost:8097/', { waitUntil: 'load' });
+  await page.getByText('SE CONNECTER').first().waitFor({ timeout: 20000 });
+  await must((await body()).includes('SE CONNECTER'), "sans compte connecté, l'application doit renvoyer à la page d'accueil");
 
   await browser.close(); server.close();
   console.log('SIGNIN OK — mot de passe incorrect refusé, bon mot de passe accepté, aucun e-mail envoyé.');

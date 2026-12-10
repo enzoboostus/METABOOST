@@ -768,9 +768,14 @@ export default function Onboarding() {
   const slideAnim    = useRef(new Animated.Value(0)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  const { setProfile, addMeasure, setInitialMeasure, completeOnboarding, profile } = useUserStore(
-    useShallow((s) => ({ setProfile: s.setProfile, addMeasure: s.addMeasure, setInitialMeasure: s.setInitialMeasure, completeOnboarding: s.completeOnboarding, profile: s.profile }))
+  const { setProfile, addMeasure, setInitialMeasure, completeOnboarding, profile, supabaseUserId } = useUserStore(
+    useShallow((s) => ({ setProfile: s.setProfile, addMeasure: s.addMeasure, setInitialMeasure: s.setInitialMeasure, completeOnboarding: s.completeOnboarding, profile: s.profile, supabaseUserId: s.supabaseUserId }))
   );
+
+  // Déjà connecté avec un profil complet : la page d'accueil/connexion ne doit pas s'afficher
+  useEffect(() => {
+    if (step === 'login' && supabaseUserId && profile.onboardingDone) router.replace('/(tabs)/');
+  }, [step, supabaseUserId, profile.onboardingDone]);
 
   useEffect(() => {
     // Retour depuis le callback OAuth → si déjà onboardé, aller directement à l'accueil
