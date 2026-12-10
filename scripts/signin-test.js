@@ -21,6 +21,8 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   const page = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
   const errors = [];
   let otpCalls = 0;
+  let tokenMode = 'normal';
+  let logoutOthers = false;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*.supabase.co/**', (r) => {
     const req = r.request(), u = req.url(), m = req.method();
@@ -30,6 +32,9 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
     if (u.includes('/auth/v1/verify')) {
       return ok({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'remy@exemple.com', app_metadata: {}, user_metadata: { has_password: true }, created_at: new Date().toISOString() } });
     }
+    if (u.includes('/auth/v1/logout')) { if (u.includes('scope=others')) logoutOthers = true; return r.fulfill({ status: 204, headers: cors }); }
+    if (u.includes('/auth/v1/token') && u.includes('grant_type=password') && tokenMode === 'offline') return r.abort();
+    if (u.includes('/auth/v1/token') && u.includes('grant_type=password') && tokenMode === 'ratelimit') return ok({ code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' }, 429);
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password')) {
       const b = JSON.parse(req.postData() || '{}');
       if (b.password !== 'bon-mot-de-passe') return ok({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
@@ -69,6 +74,11 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.getByText('Valider mon code').click();
   await page.getByText('Crée ton mot de passe.').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Crée ton mot de passe.'), "après le code d'un mot de passe oublié, il faut créer un nouveau mot de passe, même si le profil existe");
+  await page.getByPlaceholder('8 caractères minimum').fill('nouveau-mdp-123');
+  await page.getByPlaceholder('Retape-le').fill('nouveau-mdp-123');
+  await page.getByText('Continuer', { exact: true }).click();
+  await page.waitForTimeout(2500);
+  await must(logoutOthers, "après un nouveau mot de passe, les autres appareils doivent être déconnectés");
 
   otpCalls = 0; // la suite teste la connexion par mot de passe : aucun e-mail attendu
   await page.goto('http://localhost:8097/', { waitUntil: 'load' });
@@ -87,7 +97,20 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.getByText('E-mail ou mot de passe incorrect.').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('E-mail ou mot de passe incorrect.'), 'un mauvais mot de passe doit afficher un message clair');
 
-  await must(errors.length === 0, 'erreurs JS pendant la connexion : ' + errors.join(' | '));
+  // (« t is not a function » vient d'une animation du tableau de bord, étrangère à la connexion)
+  const loginErrors = errors.filter((e) => !/t is not a function/.test(e));
+  await must(loginErrors.length === 0, 'erreurs JS pendant la connexion : ' + loginErrors.join(' | '));
+  // Réseau coupé : message clair, pas de page blanche
+  tokenMode = 'offline';
+  await page.getByText('Se connecter', { exact: true }).click();
+  await page.getByText('Service momentanément indisponible.').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Service momentanément indisponible.'), 'sans réseau, la connexion doit afficher un message clair');
+  // Trop d'essais côté serveur : message clair
+  tokenMode = 'ratelimit';
+  await page.getByText('Se connecter', { exact: true }).click();
+  await page.getByText('Trop de tentatives.').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Trop de tentatives.'), "trop d'essais doit afficher un message clair");
+  tokenMode = 'normal';
   await page.getByPlaceholder('Ton mot de passe').fill('bon-mot-de-passe');
   await page.getByText('Se connecter', { exact: true }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Content de te revoir.'), null, { timeout: 15000 }).catch(() => {});

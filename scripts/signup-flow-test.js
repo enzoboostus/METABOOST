@@ -23,6 +23,8 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   let upsertBody = null;
   let verifyToken = null;
   let otpCalls = 0;
+  let otpFail = 1;
+  let logoutOthers = false;
   let userPwd = null;
   let userFlag = null;
   let verifyEmail = null;
@@ -31,7 +33,12 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
     const req = r.request(), u = req.url(), m = req.method();
     const ok = (body, status = 200) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-    if (u.includes('/auth/v1/otp')) { otpCalls++; return ok({}); }
+    if (u.includes('/auth/v1/logout')) { if (u.includes('scope=others')) logoutOthers = true; return r.fulfill({ status: 204, headers: cors }); }
+    if (u.includes('/auth/v1/otp')) {
+      otpCalls++;
+      if (otpFail > 0) { otpFail--; return ok({ code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' }, 429); }
+      return ok({});
+    }
     if (u.includes('/auth/v1/user') && m === 'PUT') { const ub = JSON.parse(req.postData() || '{}'); userPwd = ub.password; userFlag = ub.data && ub.data.has_password; return ok({ id: UID, aud: 'authenticated', role: 'authenticated', email: 'test@exemple.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }); }
     if (u.includes('/auth/v1/verify')) {
       const vb = JSON.parse(req.postData() || '{}'); verifyToken = vb.token; verifyEmail = vb.email;
@@ -62,6 +69,10 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await must(otpCalls === 0, "« J'ai déjà reçu un code » ne doit pas envoyer de nouvel e-mail");
   await page.getByText("Changer d'e-mail").click();
 
+  // Limite d'e-mails atteinte : message clair, puis nouvel essai qui réussit
+  await page.getByText('Recevoir mon code').click();
+  await page.getByText('Trop de tentatives.').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Trop de tentatives.'), "une limite d'e-mails atteinte doit afficher un message clair");
   await page.getByText('Recevoir mon code').click();
   await page.getByPlaceholder('········').waitFor({ timeout: 10000 });
 
@@ -115,6 +126,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Tes mesures de départ'), "après 'Continuer', l'écran des mesures doit s'afficher");
   await must(verifyEmail === 'test@exemple.com', "le point final de l'adresse doit être retiré avant la vérification : " + verifyEmail);
+  await must(logoutOthers, 'après la création du mot de passe, les autres appareils doivent être déconnectés');
   await must(userPwd === 'abcd1234' && userFlag === true, 'le mot de passe choisi doit être enregistré sur le compte : ' + userPwd + ' / ' + userFlag);
   await must(verifyToken === '12345678', 'le code complet de 8 chiffres doit être envoyé à Supabase : ' + verifyToken);
   await must(upsertBody && upsertBody.id === UID && upsertBody.name === 'Remy', 'le profil doit être enregistré avec le user.id : ' + JSON.stringify(upsertBody));

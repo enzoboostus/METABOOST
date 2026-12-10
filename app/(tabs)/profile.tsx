@@ -48,6 +48,7 @@ export default function Profile() {
         return;
       }
       setPwd1(''); setPwd2('');
+      try { await supabase.auth.signOut({ scope: 'others' }); } catch {}
       setPwdMsg({ ok: true, text: 'Mot de passe enregistré. Tu peux te connecter avec ton e-mail et ce mot de passe, sur tous tes appareils.' });
     } catch {
       setPwdMsg({ ok: false, text: 'Impossible de modifier le mot de passe pour le moment. Réessaie.' });

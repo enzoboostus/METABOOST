@@ -845,7 +845,7 @@ export default function Onboarding() {
         },
       });
       if (error) { setAuthError(friendlyAuthError(error.message, true)); return; }
-      setEmail(addr); setOtp(''); setOtpSent(true); setResendIn(45);
+      setEmail(addr); setOtp(''); setOtpSent(true); setResendIn(60);
     } catch (e: any) {
       setAuthError(friendlyAuthError(e?.message, true));
     } finally {
@@ -880,6 +880,8 @@ export default function Onboarding() {
       const { error } = await supabase.auth.updateUser({ password: npw1, data: { has_password: true } });
       if (error) { setPwError(passwordErrorMessage(error)); return; }
       setNpw1(''); setNpw2(''); setForgotMode(false);
+      // Mot de passe changé : on déconnecte les autres appareils (cas d'un compte compromis)
+      try { await supabase.auth.signOut({ scope: 'others' }); } catch {}
       if (hasProfile) {
         try { await useUserStore.getState().loadFromSupabase(); } catch {}
         router.replace('/(tabs)/');
