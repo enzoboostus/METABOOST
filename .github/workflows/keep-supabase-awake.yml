@@ -1,0 +1,32 @@
+name: Garder Supabase actif
+
+# Le plan gratuit de Supabase met un projet en pause après environ 7 jours sans activité.
+# Cette tâche fait une lecture publique (aucun e-mail, aucune écriture) le lundi et le jeudi.
+# Si Supabase ne répond pas, la tâche échoue et GitHub t'envoie un e-mail d'alerte.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Réveiller Supabase
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" lib/supabase.ts | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" lib/supabase.ts | head -1)
+          test -n "$URL" && test -n "$KEY"
+          echo "Projet : $URL"
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 \
+            -H "apikey: $KEY" "$URL/auth/v1/health" -o /dev/null
+          echo "Authentification : OK"
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/app_config?select=key&limit=1" -o /dev/null
+          echo "Base de données : OK"
