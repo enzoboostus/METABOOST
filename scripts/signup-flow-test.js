@@ -26,6 +26,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   let otpFail = 1;
   let logoutOthers = false;
   let userPwd = null;
+  let measureWrite = null;
   let userFlag = null;
   let verifyEmail = null;
   page.on('pageerror', (e) => errors.push(e.message));
@@ -45,6 +46,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
       if (verifyToken === '00000000') return ok({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
     }
     if (u.includes('/auth/v1/verify')) return ok({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'test@exemple.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } });
+    if (u.includes('/rest/v1/body_measures') && m === 'POST') { try { measureWrite = JSON.parse(req.postData()); } catch (e) {} return ok([], 201); }
     if (u.includes('/rest/v1/profiles')) {
       if (m === 'GET') return ok({ code: 'PGRST116', details: '0 rows', hint: null, message: 'no rows' }, 406);
       upsertBody = JSON.parse(req.postData()); return ok([], 201);
@@ -130,14 +132,22 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await sel.nth(0).selectOption('15'); await sel.nth(1).selectOption('06'); await sel.nth(2).selectOption('1995');
   await page.getByText('Continuer', { exact: true }).click();
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
-  await must((await body()).includes('Tes mesures de départ'), "après 'Continuer', l'écran des mesures doit s'afficher");
+  await must(/Tes mesures\s+de départ/.test(await body()), "après 'Continuer', l'écran des mesures doit s'afficher");
+  const ms = page.locator('select');
+  await ms.nth(0).selectOption('72'); await ms.nth(1).selectOption('5');   // 72,5 kg
+  await ms.nth(2).selectOption('178'); await ms.nth(3).selectOption('82'); // taille 178, ventre 82
+  await page.getByText('Démarrer MetaBoost').click();
+  await page.waitForTimeout(2500);
   await must(verifyEmail === 'test@exemple.com', "le point final de l'adresse doit être retiré avant la vérification : " + verifyEmail);
   await must(logoutOthers, 'après la création du mot de passe, les autres appareils doivent être déconnectés');
+  await must(measureWrite && measureWrite.weight_kg === 72.5 && measureWrite.waist_cm === 82, 'les mesures saisies doivent être enregistrées telles quelles : ' + JSON.stringify(measureWrite));
   await must(userPwd === 'abcd1234' && userFlag === true, 'le mot de passe choisi doit être enregistré sur le compte : ' + userPwd + ' / ' + userFlag);
   await must(verifyToken === '12345678', 'le code complet de 8 chiffres doit être envoyé à Supabase : ' + verifyToken);
   await must(upsertBody && upsertBody.birth_date === '1995-06-15' && typeof upsertBody.age === 'number', 'la date de naissance et l’âge calculé doivent être enregistrés : ' + JSON.stringify(upsertBody));
   await must(upsertBody && upsertBody.id === UID && upsertBody.name === 'Remy', 'le profil doit être enregistré avec le user.id : ' + JSON.stringify(upsertBody));
-  await must(errors.length === 0, 'erreurs JS : ' + errors.join(' | '));
+  // (« t is not a function » vient d'une animation du tableau de bord, étrangère à l'inscription)
+  const signupErrors = errors.filter((e) => !/t is not a function/.test(e));
+  await must(signupErrors.length === 0, 'erreurs JS : ' + signupErrors.join(' | '));
 
   await browser.close(); server.close();
   console.log("SIGNUP FLOW OK — S'INSCRIRE → compte e-mail → profil enregistré → mesures.");

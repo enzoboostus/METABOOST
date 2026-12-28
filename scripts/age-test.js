@@ -16,7 +16,7 @@ const far = Math.floor(Date.now() / 1000) + 10 * 24 * 3600; // jeton valable 10 
 const jwt = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ sub: UID, exp: far, role: 'authenticated' })).toString('base64url') + '.sig';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
-async function runCase(browser, { today, d, m, y }) {
+async function runCase(browser, { today, d, m, y, skip }) {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   // On ne simule que « la date d'aujourd'hui » (new Date()) ; le temps réel continue pour les animations
   await context.addInitScript((iso) => {
@@ -29,11 +29,13 @@ async function runCase(browser, { today, d, m, y }) {
   }, today);
   const page = await context.newPage();
   let upsert = null;
+  const measureWrites = [];
   await page.route('**/*.supabase.co/**', (r) => {
     const req = r.request(), u = req.url(), mth = req.method();
     const ok = (body, status = 200) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     if (mth === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     if (u.includes('/auth/v1/token') && u.includes('grant_type=password')) return ok({ access_token: jwt, token_type: 'bearer', expires_in: 864000, expires_at: far, refresh_token: 'r', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'age@exemple.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' } });
+    if (u.includes('/rest/v1/body_measures') && mth === 'POST') { measureWrites.push(req.postData()); return ok([], 201); }
     if (u.includes('/rest/v1/profiles')) {
       if (mth === 'GET') return ok({ code: 'PGRST116', details: '0 rows', hint: null, message: 'no rows' }, 406);
       upsert = JSON.parse(req.postData()); return ok([], 201);
@@ -54,15 +56,20 @@ async function runCase(browser, { today, d, m, y }) {
   await page.getByText('Continuer', { exact: true }).click();
   await page.waitForTimeout(2500);
   const text = await page.evaluate(() => document.body.innerText);
+  if (skip) {
+    await page.getByText("Passer pour l'instant").click();
+    await page.waitForTimeout(2500);
+  }
   await context.close();
-  return { upsert, text };
+  return { upsert, text, measureWrites };
 }
 
 (async () => {
   const browser = await chromium.launch();
   const fail = (msg, extra) => { console.error('ECHEC :', msg, extra ? JSON.stringify(extra) : ''); process.exit(1); };
 
-  let r = await runCase(browser, { today: '2026-12-28T12:00:00', d: '28', m: '12', y: '2000' });
+  let r = await runCase(browser, { today: '2026-12-28T12:00:00', d: '28', m: '12', y: '2000', skip: true });
+  if (r.measureWrites.length !== 0) fail("« Passer pour l'instant » ne doit enregistrer aucune mesure inventée", r.measureWrites);
   if (!r.upsert || r.upsert.age !== 26 || r.upsert.birth_date !== '2000-12-28') fail("né le 28/12/2000, le 28/12/2026 : 26 ans attendus", r.upsert);
   if (/\b26 ans\b|\bÂge\b|\bage\b/i.test(r.text)) fail("l'âge ne doit être affiché nulle part", r.text.slice(0, 200));
 
