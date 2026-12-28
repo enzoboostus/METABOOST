@@ -206,7 +206,7 @@ export default function Dashboard() {
             </View>
             <View style={styles.statSep} />
             <View style={styles.statItem}>
-              <Text style={styles.statBigVal}>{currentMeasure?.waist ?? '—'}</Text>
+              <Text style={styles.statBigVal}>{profile.height || '—'}</Text>
               <Text style={styles.statBigUnit}>cm</Text>
               <Text style={styles.statBigLbl}>TAILLE</Text>
             </View>

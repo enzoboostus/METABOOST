@@ -59,8 +59,8 @@ export default function Profile() {
 
   function handleSave() {
     const w = parseFloat(weight), wa = parseFloat(waist);
-    if (isNaN(w) || isNaN(wa) || w <= 0 || wa <= 0) return;
-    addMeasure({ date: new Date().toISOString(), weight: w, waist: wa } as BodyMeasure);
+    if (isNaN(w) || w <= 0) return;
+    addMeasure({ date: new Date().toISOString(), weight: w, waist: wa > 0 ? wa : undefined } as BodyMeasure);
     setSaved(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setTimeout(() => setSaved(false), 2000);
@@ -145,7 +145,7 @@ export default function Profile() {
                 </View>
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLbl}>Tour de taille (cm)</Text>
+                <Text style={styles.inputLbl}>Tour de taille (cm, facultatif)</Text>
                 <View style={styles.inputBox}>
                   <Ruler size={15} color={Colors.textSecondary} strokeWidth={1.5} />
                   <TextInput style={styles.input} value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder="85" placeholderTextColor={Colors.textTertiary} />
@@ -163,7 +163,7 @@ export default function Profile() {
               <Text style={styles.historyTitle}>HISTORIQUE</Text>
               <View style={[styles.table, Shadow.sm]}>
                 <View style={[styles.tableRow, styles.tableHead]}>
-                  {['Date', 'Poids', 'Taille', 'IMC'].map((h) => (
+                  {['Date', 'Poids', 'Tour de taille', 'IMC'].map((h) => (
                     <Text key={h} style={styles.tableHeadTxt}>{h}</Text>
                   ))}
                 </View>
@@ -177,7 +177,7 @@ export default function Profile() {
                       <Text style={styles.cell}>
                         {m.weight}{diff !== 0 && <Text style={{ color: diff < 0 ? Colors.success : Colors.red, fontSize: 10 }}> {diff > 0 ? '+' : ''}{diff.toFixed(1)}</Text>}
                       </Text>
-                      <Text style={styles.cell}>{m.waist} cm</Text>
+                      <Text style={styles.cell}>{m.waist ? `${m.waist} cm` : '—'}</Text>
                       <Text style={[styles.cell, { color: bmi < 25 ? Colors.success : Colors.red, fontWeight: '700' }]}>{bmi.toFixed(1)}</Text>
                     </View>
                   );

@@ -11,7 +11,7 @@ export type Goal = 'weightloss' | 'muscle' | 'maintain' | null;
 export interface BodyMeasure {
   date: string;
   weight: number;
-  waist: number;
+  waist?: number;
   thigh?: number;
   arm?: number;
 }
@@ -175,7 +175,7 @@ export const useUserStore = create<UserState>()(
           user_id: userId,
           date: measure.date,
           weight_kg: measure.weight,
-          waist_cm: measure.waist,
+          waist_cm: measure.waist ?? null,
         }).then(({ error }) => { if (error) console.warn('Supabase measure sync:', error.message); });
       },
 
@@ -277,7 +277,7 @@ export const useUserStore = create<UserState>()(
               user_id: userId,
               date: m.date,
               weight_kg: m.weight,
-              waist_cm: m.waist,
+              waist_cm: m.waist ?? null,
             }))
           );
         }
@@ -363,7 +363,7 @@ export const useUserStore = create<UserState>()(
             updates.measures = measRes.data.map((m) => ({
               date: m.date,
               weight: m.weight_kg,
-              waist: m.waist_cm,
+              waist: m.waist_cm ?? undefined,
             }));
           }
           if (sesRes.data && sesRes.data.length > 0) {

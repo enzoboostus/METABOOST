@@ -45,7 +45,7 @@ export interface DBBodyMeasure {
   user_id: string;
   date: string;
   weight_kg: number;
-  waist_cm: number;
+  waist_cm: number | null;
 }
 
 export interface DBSession {

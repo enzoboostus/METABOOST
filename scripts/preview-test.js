@@ -42,20 +42,23 @@ const server = http.createServer((req, res) => {
   await sel.nth(0).selectOption('15'); await sel.nth(1).selectOption('06'); await sel.nth(2).selectOption('1995');
   await page.getByText('Continuer', { exact: true }).click();
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
-  await must(/Tes mesures\s+de départ/.test(await body()), "après le prénom, l'aperçu doit montrer « Tes mesures de départ »");
+  await must(/Quelles sont\s+tes mesures/.test(await body()), "après le prénom, l'aperçu doit montrer « Quelles sont tes mesures ? »");
   // Listes déroulantes (poids, dixième, taille, ventre, cuisse, bras) et aucune valeur inventée
-  await must((await page.locator('select').count()) === 6, "l'écran des mesures doit avoir 6 listes déroulantes");
+  await must((await page.locator('select').count()) === 3, "l'écran des mesures doit avoir 3 listes déroulantes (kilos, dixièmes, taille)");
+  await must(!/ventre|cuisse|bras|ticket/i.test(await body()), "l'écran des mesures ne doit plus proposer ventre, cuisse, bras ni ticket");
+  const mh = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2 && document.body.scrollHeight <= window.innerHeight + 2);
+  await must(mh, "l'écran des mesures doit tenir sur une seule page, sans défilement");
   await must((await page.locator('select').nth(0).inputValue()) === '' && (await page.locator('select').nth(2).inputValue()) === '', 'aucune mesure ne doit être pré-remplie');
   await page.getByText('Démarrer MetaBoost').click();
-  await page.getByText('Renseigne ton poids, ta taille et ton tour de ventre').waitFor({ timeout: 5000 }).catch(() => {});
-  await must((await body()).includes('Renseigne ton poids, ta taille et ton tour de ventre'), 'sans les 3 mesures principales, « Démarrer » doit expliquer quoi remplir');
+  await page.getByText('Renseigne ton poids et ta taille').waitFor({ timeout: 5000 }).catch(() => {});
+  await must((await body()).includes('Renseigne ton poids et ta taille'), 'sans poids ni taille, « Démarrer » doit expliquer quoi remplir');
 
   // Bouton retour : revient à « Bienvenue » en gardant le prénom
   await page.getByLabel('Retour').click();
   await page.getByText('Bienvenue sur').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Bienvenue sur') && (await page.getByPlaceholder('Ton prénom').inputValue()) === 'Essai', 'le bouton retour doit revenir à « Bienvenue » en gardant ce qui a été saisi');
   await page.getByText('Continuer', { exact: true }).click();
-  await page.getByText('Tes mesures').waitFor({ timeout: 10000 }).catch(() => {});
+  await page.getByText('Quelles sont').waitFor({ timeout: 10000 }).catch(() => {});
   await page.getByText("Passer pour l'instant").click();
   await page.getByText('Bienvenue sur').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Bienvenue sur'), "à la fin de l'aperçu, on doit revenir à « Bienvenue » pour recommencer");
