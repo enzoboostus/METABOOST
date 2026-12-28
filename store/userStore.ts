@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { ageFromBirthDate } from '@/lib/age';
 
 export type Gender = 'male' | 'female';
 export type Feeling = 'top' | 'medium' | 'tired';
@@ -112,6 +113,7 @@ interface UserState {
   setSteps: (today: number, week: number) => void;
   completeOnboarding: () => void;
   getCurrentMeasure: () => BodyMeasure | null;
+  getAge: () => number | null;
   syncToSupabase: () => Promise<void>;
   loadFromSupabase: () => Promise<void>;
   loadConfig: () => Promise<void>;
@@ -225,6 +227,9 @@ export const useUserStore = create<UserState>()(
           birth_date: profile.birthDate || null,
         }).then(({ error }) => { if (error) console.warn('Supabase profile sync:', error.message); });
       },
+
+      // Âge recalculé avec la date du jour à chaque appel (la date de naissance est la seule source)
+      getAge: () => ageFromBirthDate(get().profile.birthDate),
 
       getCurrentMeasure: () => {
         const { measures } = get();
@@ -341,10 +346,17 @@ export const useUserStore = create<UserState>()(
               name: profRes.data.name,
               gender: (profRes.data.gender as Gender) || get().profile.gender,
               height: profRes.data.height_cm || get().profile.height,
-              age: profRes.data.age ?? get().profile.age,
+              age: ageFromBirthDate(profRes.data.birth_date) ?? profRes.data.age ?? get().profile.age,
               birthDate: profRes.data.birth_date || get().profile.birthDate,
               onboardingDone: true,
             };
+          }
+
+          // Garde la colonne « age » de la base à jour (utile pour un coach ou un rapport)
+          const freshAge = ageFromBirthDate(profRes.data?.birth_date);
+          if (profRes.data?.name && freshAge !== null && freshAge !== profRes.data.age) {
+            supabase.from('profiles').update({ age: freshAge }).eq('id', userId)
+              .then(({ error }) => { if (error) console.warn('Supabase age refresh:', error.message); });
           }
 
           if (measRes.data && measRes.data.length > 0) {

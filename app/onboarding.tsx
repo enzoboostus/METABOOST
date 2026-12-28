@@ -14,6 +14,7 @@ import {
 import { useShallow } from 'zustand/react/shallow';
 import { useUserStore, Gender, Goal } from '@/store/userStore';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
+import { ageFromBirthDate, birthDatePartsStatus, birthDateFromParts } from '@/lib/age';
 import { Colors, Spacing, Radius } from '@/constants/theme';
 import * as Haptics from 'expo-haptics';
 
@@ -946,16 +947,17 @@ export default function Onboarding() {
   async function saveProfileAndContinue() {
     const name = userName.trim();
     if (!name) { setProfileError('Entre ton prénom pour continuer.'); return; }
+    const dateStatus = birthDatePartsStatus(birthDay, birthMonth, birthYear);
+    if (dateStatus === 'incomplete') { setProfileError('Complète ta date de naissance (jour, mois et année).'); return; }
+    if (dateStatus === 'invalid') { setProfileError('Cette date de naissance n’est pas valide.'); return; }
     if (preview) { setProfileError(''); transitionTo('measures'); return; }
     setSavingProfile(true); setProfileError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session?.user?.id;
       if (!uid) { setAccountReady(false); setAuthError('Crée ton compte pour continuer.'); transitionTo('goal'); return; }
-      const age = computeAge(birthDay, birthMonth, birthYear);
-      const birthDate = (birthYear && birthMonth && birthDay)
-        ? `${birthYear}-${birthMonth.padStart(2, '0')}-${birthDay.padStart(2, '0')}`
-        : null;
+      const birthDate = birthDateFromParts(birthDay, birthMonth, birthYear);
+      const age = ageFromBirthDate(birthDate);
       const { error } = await supabase.from('profiles').upsert({
         id: uid,
         name,
@@ -994,18 +996,6 @@ export default function Onboarding() {
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  function computeAge(d: string, m: string, y: string): number | null {
-    const day = parseInt(d), month = parseInt(m), year = parseInt(y);
-    if (!day || !month || !year || year < 1900 || year > 2100) return null;
-    const birth = new Date(year, month - 1, day);
-    if (isNaN(birth.getTime())) return null;
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const md = today.getMonth() - birth.getMonth();
-    if (md < 0 || (md === 0 && today.getDate() < birth.getDate())) age--;
-    return age > 0 && age < 130 ? age : null;
-  }
-
   function finish() {
     if (preview) {
       setUserName(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setGender('male');
@@ -1018,10 +1008,8 @@ export default function Onboarding() {
     const wa = parseFloat(waist)  || 80;
     const th = parseFloat(thigh)  || undefined;
     const ar = parseFloat(arm)    || undefined;
-    const age = computeAge(birthDay, birthMonth, birthYear);
-    const birthDate = (birthYear && birthMonth && birthDay)
-      ? `${birthYear}-${birthMonth.padStart(2, '0')}-${birthDay.padStart(2, '0')}`
-      : '';
+    const birthDate = birthDateFromParts(birthDay, birthMonth, birthYear) || '';
+    const age = ageFromBirthDate(birthDate);
     setProfile({ name: userName.trim() || 'Athlète', gender, height: h, goal, age, birthDate });
     const measure = { date: new Date().toISOString(), weight: w, waist: wa, thigh: th, arm: ar };
     addMeasure(measure);
