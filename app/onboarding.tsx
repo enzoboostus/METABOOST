@@ -2170,6 +2170,19 @@ export default function Onboarding() {
           {/* ══════════════ MEASURES ══════════════ */}
           {step === 'measures' && (
             <View style={styles.screen}>
+              <TouchableOpacity
+                onPress={() => transitionTo('welcome')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Retour"
+                style={{
+                  position: 'absolute' as any, top: preview ? 44 : 16, left: 20, zIndex: 20,
+                  width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
+                }}
+              >
+                <ChevronLeft size={20} color="#FFFFFF" strokeWidth={2.5} />
+              </TouchableOpacity>
               <View style={styles.screenContent}>
                 <View style={styles.screenHead}>
                   <Text style={styles.screenTitle}>Tes mesures de départ</Text>

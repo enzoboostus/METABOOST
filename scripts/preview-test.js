@@ -44,6 +44,12 @@ const server = http.createServer((req, res) => {
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Tes mesures de départ'), "après le prénom, l'aperçu doit montrer « Tes mesures de départ »");
 
+  // Bouton retour : revient à « Bienvenue » en gardant le prénom
+  await page.getByLabel('Retour').click();
+  await page.getByText('Bienvenue sur').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Bienvenue sur') && (await page.getByPlaceholder('Ton prénom').inputValue()) === 'Essai', 'le bouton retour doit revenir à « Bienvenue » en gardant ce qui a été saisi');
+  await page.getByText('Continuer', { exact: true }).click();
+  await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await page.getByText("Passer pour l'instant").click();
   await page.getByText('Bienvenue sur').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Bienvenue sur'), "à la fin de l'aperçu, on doit revenir à « Bienvenue » pour recommencer");
