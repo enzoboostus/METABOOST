@@ -75,6 +75,9 @@ async function runCase(browser, { today, d, m, y }) {
   r = await runCase(browser, { today: '2026-12-28T12:00:00', d: '31', m: '02', y: '2000' });
   if (r.upsert || !r.text.includes('pas valide')) fail('le 31 février doit être refusé sans rien enregistrer', { upsert: r.upsert });
 
+  r = await runCase(browser, { today: '2026-12-28T12:00:00', d: '', m: '', y: '' });
+  if (r.upsert || !r.text.includes('Entre ta date de naissance')) fail('une date de naissance vide doit être refusée (obligatoire)', { upsert: r.upsert });
+
   r = await runCase(browser, { today: '2026-12-28T12:00:00', d: '', m: '', y: '2000' });
   if (r.upsert || !r.text.includes('Complète ta date de naissance')) fail('une date incomplète doit être refusée sans rien enregistrer', { upsert: r.upsert });
 

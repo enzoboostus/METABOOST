@@ -948,6 +948,7 @@ export default function Onboarding() {
     const name = userName.trim();
     if (!name) { setProfileError('Entre ton prénom pour continuer.'); return; }
     const dateStatus = birthDatePartsStatus(birthDay, birthMonth, birthYear);
+    if (dateStatus === 'empty') { setProfileError('Entre ta date de naissance pour continuer.'); return; }
     if (dateStatus === 'incomplete') { setProfileError('Complète ta date de naissance (jour, mois et année).'); return; }
     if (dateStatus === 'invalid') { setProfileError('Cette date de naissance n’est pas valide.'); return; }
     if (preview) { setProfileError(''); transitionTo('measures'); return; }

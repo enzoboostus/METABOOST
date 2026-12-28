@@ -122,6 +122,12 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await must((await body()).includes('Bienvenue sur'), "après validation du code, 'Bienvenue sur MetaBoost' doit s'afficher");
 
   await page.getByPlaceholder('Ton prénom').fill('Remy');
+  // Date de naissance obligatoire : sans elle, on ne peut pas continuer
+  await page.getByText('Continuer', { exact: true }).click();
+  await page.getByText('Entre ta date de naissance pour continuer.').waitFor({ timeout: 5000 }).catch(() => {});
+  await must((await body()).includes('Entre ta date de naissance pour continuer.') && upsertBody === null, 'sans date de naissance, on ne doit pas pouvoir continuer ni rien enregistrer');
+  const sel = page.locator('select');
+  await sel.nth(0).selectOption('15'); await sel.nth(1).selectOption('06'); await sel.nth(2).selectOption('1995');
   await page.getByText('Continuer', { exact: true }).click();
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Tes mesures de départ'), "après 'Continuer', l'écran des mesures doit s'afficher");
@@ -129,6 +135,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await must(logoutOthers, 'après la création du mot de passe, les autres appareils doivent être déconnectés');
   await must(userPwd === 'abcd1234' && userFlag === true, 'le mot de passe choisi doit être enregistré sur le compte : ' + userPwd + ' / ' + userFlag);
   await must(verifyToken === '12345678', 'le code complet de 8 chiffres doit être envoyé à Supabase : ' + verifyToken);
+  await must(upsertBody && upsertBody.birth_date === '1995-06-15' && typeof upsertBody.age === 'number', 'la date de naissance et l’âge calculé doivent être enregistrés : ' + JSON.stringify(upsertBody));
   await must(upsertBody && upsertBody.id === UID && upsertBody.name === 'Remy', 'le profil doit être enregistré avec le user.id : ' + JSON.stringify(upsertBody));
   await must(errors.length === 0, 'erreurs JS : ' + errors.join(' | '));
 

@@ -36,6 +36,11 @@ const server = http.createServer((req, res) => {
 
   await page.getByPlaceholder('Ton prénom').fill('Essai');
   await page.getByText('Continuer', { exact: true }).click();
+  await page.getByText('Entre ta date de naissance pour continuer.').waitFor({ timeout: 5000 }).catch(() => {});
+  await must((await body()).includes('Entre ta date de naissance pour continuer.'), "sans date de naissance, l'aperçu doit bloquer comme la vraie inscription");
+  const sel = page.locator('select');
+  await sel.nth(0).selectOption('15'); await sel.nth(1).selectOption('06'); await sel.nth(2).selectOption('1995');
+  await page.getByText('Continuer', { exact: true }).click();
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await must((await body()).includes('Tes mesures de départ'), "après le prénom, l'aperçu doit montrer « Tes mesures de départ »");
 
