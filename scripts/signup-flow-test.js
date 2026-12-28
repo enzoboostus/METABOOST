@@ -135,12 +135,12 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await must(/tes mesures/i.test(await body()), "après 'Continuer', l'écran des mesures doit s'afficher");
   const ms = page.locator('select');
   await ms.nth(0).selectOption('72'); await ms.nth(1).selectOption('5');   // 72,5 kg
-  await ms.nth(2).selectOption('178');                                       // taille 178
+  await ms.nth(2).selectOption('178'); await ms.nth(3).selectOption('82');   // taille 178, ventre 82 (facultatif)
   await page.getByText('Démarrer MetaBoost').click();
   await page.waitForTimeout(2500);
   await must(verifyEmail === 'test@exemple.com', "le point final de l'adresse doit être retiré avant la vérification : " + verifyEmail);
   await must(logoutOthers, 'après la création du mot de passe, les autres appareils doivent être déconnectés');
-  await must(measureWrite && measureWrite.weight_kg === 72.5 && measureWrite.waist_cm === null, 'les mesures saisies doivent être enregistrées telles quelles : ' + JSON.stringify(measureWrite));
+  await must(measureWrite && measureWrite.weight_kg === 72.5 && measureWrite.waist_cm === 82, 'les mesures saisies doivent être enregistrées telles quelles : ' + JSON.stringify(measureWrite));
   await must(userPwd === 'abcd1234' && userFlag === true, 'le mot de passe choisi doit être enregistré sur le compte : ' + userPwd + ' / ' + userFlag);
   await must(verifyToken === '12345678', 'le code complet de 8 chiffres doit être envoyé à Supabase : ' + verifyToken);
   await must(upsertBody && upsertBody.birth_date === '1995-06-15' && typeof upsertBody.age === 'number', 'la date de naissance et l’âge calculé doivent être enregistrés : ' + JSON.stringify(upsertBody));

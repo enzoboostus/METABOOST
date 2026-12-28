@@ -720,14 +720,14 @@ function NumberSelect({ value, onChange, options, placeholder, disabled }: {
             style: {
               border: 'none', outline: 'none', background: '#FFFFFF',
               fontSize: '15px', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif',
-              color: value ? '#0D1117' : '#9CA3AF', width: '100%', cursor: 'pointer', padding: '14px 10px',
+              color: value ? '#0D1117' : '#9CA3AF', width: '100%', cursor: 'pointer', padding: '10px 10px',
             },
           }, [
             (React.createElement as any)('option', { key: '__', value: '', disabled: true, hidden: true }, placeholder),
             ...options.map((o) => (React.createElement as any)('option', { key: o.value, value: o.value }, o.label)),
           ])
         : <TextInput
-            style={{ fontSize: 15, color: '#0D1117', paddingHorizontal: 10, paddingVertical: 14 }}
+            style={{ fontSize: 15, color: '#0D1117', paddingHorizontal: 10, paddingVertical: 10 }}
             value={value}
             onChangeText={(v) => onChange(v.replace(/[^0-9]/g, ''))}
             placeholder={placeholder}
@@ -743,6 +743,7 @@ const range = (min: number, max: number, unit: string) =>
   Array.from({ length: max - min + 1 }, (_, i) => ({ value: String(min + i), label: `${min + i} ${unit}` }));
 const DECIMALS = Array.from({ length: 10 }, (_, i) => ({ value: String(i), label: `,${i}` }));
 const FIELD_LABEL = { fontSize: 12, fontWeight: '600' as const, color: '#9CA3AF', letterSpacing: 1, textTransform: 'uppercase' as any, marginBottom: 8 };
+const FIELD_LABEL_SM = { ...FIELD_LABEL, marginBottom: 6 };
 
 export default function Onboarding() {
   const params = useLocalSearchParams<{ from_auth?: string; apercu?: string }>();
@@ -759,6 +760,9 @@ export default function Onboarding() {
   const [height, setHeight]     = useState('');
   const [measureError, setMeasureError] = useState('');
   const [weight, setWeight]     = useState('');
+  const [waist,  setWaist]      = useState('');
+  const [thigh,  setThigh]      = useState('');
+  const [arm,    setArm]        = useState('');
   const [appleLoading, setAppleLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -1033,18 +1037,21 @@ export default function Onboarding() {
   function finish() {
     if (preview) {
       setUserName(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setGender('male');
-      setHeight(''); setWeight(''); setProfileError(''); setMeasureError('');
+      setHeight(''); setWeight(''); setWaist(''); setThigh(''); setArm(''); setProfileError(''); setMeasureError('');
       transitionTo('welcome');
       return;
     }
     const h  = parseFloat(height);
     const w  = parseFloat(weight);
+    const wa = parseFloat(waist)  || undefined;
+    const th = parseFloat(thigh)  || undefined;
+    const ar = parseFloat(arm)    || undefined;
     const birthDate = birthDateFromParts(birthDay, birthMonth, birthYear) || '';
     const age = ageFromBirthDate(birthDate);
     setProfile({ name: userName.trim() || 'Athlète', gender, height: h > 0 ? h : (profile.height || 175), goal, age, birthDate });
     // Une mesure n'est enregistrée que si elle a vraiment été saisie (jamais de chiffres inventés)
     if (w > 0) {
-      const measure = { date: new Date().toISOString(), weight: w };
+      const measure = { date: new Date().toISOString(), weight: w, waist: wa, thigh: th, arm: ar };
       addMeasure(measure);
       setInitialMeasure(measure);
     }
@@ -2202,35 +2209,35 @@ export default function Onboarding() {
 
           {/* ══════════════ MEASURES ══════════════ */}
           {step === 'measures' && (
-            <View style={{ flex: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 28, paddingTop: 48, paddingBottom: 32, justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF', paddingHorizontal: 28, paddingTop: 36, paddingBottom: 24, justifyContent: 'space-between' }}>
               <View>
                 <TouchableOpacity
                   onPress={() => transitionTo('welcome')}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel="Retour"
-                  style={{ alignSelf: 'flex-start', marginBottom: 32, padding: 8, borderRadius: 10, backgroundColor: '#F3F4F6' }}
+                  style={{ alignSelf: 'flex-start', marginBottom: 18, padding: 8, borderRadius: 10, backgroundColor: '#F3F4F6' }}
                 >
                   <ChevronLeft size={20} color="#0D1117" strokeWidth={2.5} />
                 </TouchableOpacity>
 
-                <Text style={{ fontSize: 36, fontWeight: '900', color: '#0D1117', letterSpacing: -1, lineHeight: 43, marginBottom: 12 }}>
+                <Text style={{ fontSize: 30, fontWeight: '900', color: '#0D1117', letterSpacing: -0.8, lineHeight: 36, marginBottom: 6 }}>
                   Quelles sont{'\n'}tes mesures ?
                 </Text>
-                <Text style={{ fontSize: 14, color: '#6B7280', lineHeight: 21, marginBottom: 36 }}>
-                  Pour calculer ton IMC et adapter ton programme à ton corps.
+                <Text style={{ fontSize: 14, color: '#6B7280', lineHeight: 20, marginBottom: 20 }}>
+                  Pour calculer ton IMC et adapter ton programme.
                 </Text>
 
                 {/* Poids : kilos + dixièmes */}
-                <Text style={FIELD_LABEL}>Poids</Text>
-                <View style={{ flexDirection: 'row' as any, gap: 8, marginBottom: 28 }}>
+                <Text style={FIELD_LABEL_SM}>Poids</Text>
+                <View style={{ flexDirection: 'row' as any, gap: 8, marginBottom: 14 }}>
                   <NumberSelect
                     placeholder="Poids (kg)"
                     value={weight ? String(Math.floor(parseFloat(weight))) : ''}
                     options={range(30, 250, 'kg')}
                     onChange={(kg) => { setMeasureError(''); setWeight(kg ? `${kg}.${weight ? Math.round((parseFloat(weight) - Math.floor(parseFloat(weight))) * 10) % 10 : 0}` : ''); }}
                   />
-                  <View style={{ width: 96, flexDirection: 'row' as any }}>
+                  <View style={{ width: 88, flexDirection: 'row' as any }}>
                     <NumberSelect
                       placeholder=",0"
                       disabled={!weight}
@@ -2241,26 +2248,59 @@ export default function Onboarding() {
                   </View>
                 </View>
 
-                {/* Taille */}
-                <Text style={FIELD_LABEL}>Taille</Text>
-                <View style={{ flexDirection: 'row' as any }}>
-                  <NumberSelect
-                    placeholder="Taille (cm)"
-                    value={height ? String(Math.round(parseFloat(height))) : ''}
-                    options={range(100, 230, 'cm')}
-                    onChange={(v) => { setMeasureError(''); setHeight(v); }}
-                  />
+                {/* Taille / Tour de ventre */}
+                <View style={{ flexDirection: 'row' as any, gap: 12, marginBottom: 14 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={FIELD_LABEL_SM}>Taille</Text>
+                    <View style={{ flexDirection: 'row' as any }}>
+                      <NumberSelect placeholder="cm" value={height ? String(Math.round(parseFloat(height))) : ''} options={range(100, 230, 'cm')} onChange={(v) => { setMeasureError(''); setHeight(v); }} />
+                    </View>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={FIELD_LABEL_SM}>Tour de ventre</Text>
+                    <View style={{ flexDirection: 'row' as any }}>
+                      <NumberSelect placeholder="Facultatif" value={waist ? String(Math.round(parseFloat(waist))) : ''} options={range(40, 200, 'cm')} onChange={setWaist} />
+                    </View>
+                  </View>
                 </View>
+
+                {/* Cuisse / Bras */}
+                <View style={{ flexDirection: 'row' as any, gap: 12, marginBottom: 16 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={FIELD_LABEL_SM}>Cuisse</Text>
+                    <View style={{ flexDirection: 'row' as any }}>
+                      <NumberSelect placeholder="Facultatif" value={thigh ? String(Math.round(parseFloat(thigh))) : ''} options={range(30, 100, 'cm')} onChange={setThigh} />
+                    </View>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={FIELD_LABEL_SM}>Bras</Text>
+                    <View style={{ flexDirection: 'row' as any }}>
+                      <NumberSelect placeholder="Facultatif" value={arm ? String(Math.round(parseFloat(arm))) : ''} options={range(15, 70, 'cm')} onChange={setArm} />
+                    </View>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => Alert.alert('Bientôt disponible', 'Scanner ton ticket de balance — disponible très prochainement ✨')}
+                  activeOpacity={0.8}
+                  style={{ flexDirection: 'row' as any, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11, borderRadius: 12, borderWidth: 1.5, borderColor: '#E5E7EB', backgroundColor: '#FFFFFF' }}
+                >
+                  <ScanLine size={16} color="#0D1117" strokeWidth={1.8} />
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#0D1117' }}>Scanner mon ticket de balance</Text>
+                  <View style={{ backgroundColor: '#E5E7EB', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '700', color: '#6B7280', letterSpacing: 0.4 }}>BÊTA</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
 
               <View style={Platform.OS === 'web' ? styles.ctaFixed : undefined}>
                 {!!measureError && (
-                  <Text style={{ fontSize: 13, color: '#DC2626', textAlign: 'center' as any, marginBottom: 10, lineHeight: 18 }}>{measureError}</Text>
+                  <Text style={{ fontSize: 13, color: '#DC2626', textAlign: 'center' as any, marginBottom: 8, lineHeight: 18 }}>{measureError}</Text>
                 )}
                 <TouchableOpacity
                   style={{
                     flexDirection: 'row' as any, alignItems: 'center', justifyContent: 'center', gap: 8,
-                    backgroundColor: '#0D1117', borderRadius: 100, paddingVertical: 18,
+                    backgroundColor: '#0D1117', borderRadius: 100, paddingVertical: 16,
                     ...(Platform.OS === 'web' ? { boxShadow: '0 4px 20px rgba(0,0,0,0.14)' } as any : {}),
                   }}
                   onPress={startFromMeasures}
@@ -2268,7 +2308,7 @@ export default function Onboarding() {
                 >
                   <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.2 }}>Démarrer MetaBoost 🚀</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={finish} activeOpacity={0.7} style={{ alignSelf: 'center', paddingVertical: 14 }}>
+                <TouchableOpacity onPress={finish} activeOpacity={0.7} style={{ alignSelf: 'center', paddingVertical: 10 }}>
                   <Text style={{ fontSize: 14, color: '#9CA3AF' }}>Passer pour l'instant</Text>
                 </TouchableOpacity>
               </View>

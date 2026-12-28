@@ -44,8 +44,8 @@ const server = http.createServer((req, res) => {
   await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
   await must(/Quelles sont\s+tes mesures/.test(await body()), "après le prénom, l'aperçu doit montrer « Quelles sont tes mesures ? »");
   // Listes déroulantes (poids, dixième, taille, ventre, cuisse, bras) et aucune valeur inventée
-  await must((await page.locator('select').count()) === 3, "l'écran des mesures doit avoir 3 listes déroulantes (kilos, dixièmes, taille)");
-  await must(!/ventre|cuisse|bras|ticket/i.test(await body()), "l'écran des mesures ne doit plus proposer ventre, cuisse, bras ni ticket");
+  await must((await page.locator('select').count()) === 6, "l'écran des mesures doit avoir 6 listes déroulantes (kilos, dixièmes, taille, ventre, cuisse, bras)");
+  await must(/ventre/i.test(await body()) && /cuisse/i.test(await body()) && /bras/i.test(await body()) && /ticket/i.test(await body()), "ventre, cuisse, bras et le scan de ticket doivent rester sur l'écran");
   const mh = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2 && document.body.scrollHeight <= window.innerHeight + 2);
   await must(mh, "l'écran des mesures doit tenir sur une seule page, sans défilement");
   await must((await page.locator('select').nth(0).inputValue()) === '' && (await page.locator('select').nth(2).inputValue()) === '', 'aucune mesure ne doit être pré-remplie');
