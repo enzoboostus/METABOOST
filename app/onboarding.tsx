@@ -716,9 +716,11 @@ const LEGAL_CONTENT = {
 type LegalKey = 'mentions' | 'privacy' | 'cgu' | null;
 
 export default function Onboarding() {
-  const params = useLocalSearchParams<{ from_auth?: string }>();
+  const params = useLocalSearchParams<{ from_auth?: string; apercu?: string }>();
+  // Page d'aperçu (/onboarding?apercu=1) : on voit « Bienvenue » et « Mesures », rien n'est enregistré
+  const preview = params.apercu === '1';
 
-  const [step, setStep]         = useState<Step>('login');
+  const [step, setStep]         = useState<Step>(params.apercu === '1' ? 'welcome' : 'login');
   const [userName, setUserName]   = useState('');
   const [gender, setGender]       = useState<Gender>('male');
   const [birthDay, setBirthDay]   = useState('');
@@ -944,6 +946,7 @@ export default function Onboarding() {
   async function saveProfileAndContinue() {
     const name = userName.trim();
     if (!name) { setProfileError('Entre ton prénom pour continuer.'); return; }
+    if (preview) { setProfileError(''); transitionTo('measures'); return; }
     setSavingProfile(true); setProfileError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1004,6 +1007,12 @@ export default function Onboarding() {
   }
 
   function finish() {
+    if (preview) {
+      setUserName(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setGender('male');
+      setHeight('175'); setWeight(''); setWaist(''); setThigh(''); setArm(''); setProfileError('');
+      transitionTo('welcome');
+      return;
+    }
     const h  = parseFloat(height) || 175;
     const w  = parseFloat(weight) || 75;
     const wa = parseFloat(waist)  || 80;
@@ -1028,10 +1037,15 @@ export default function Onboarding() {
   });
 
   // Déjà connecté avec un profil complet : la page d'accueil/connexion ne doit pas s'afficher
-  if (step === 'login' && supabaseUserId && profile.onboardingDone) return <Redirect href="/(tabs)/" />;
+  if (!preview && step === 'login' && supabaseUserId && profile.onboardingDone) return <Redirect href="/(tabs)/" />;
 
   return (
     <View style={[styles.root, (step === 'login' || step === 'welcome' || step === 'goal') && styles.rootLight, Platform.OS === 'web' && styles.rootWeb]}>
+      {preview && (
+        <View style={{ position: 'absolute' as any, top: 0, left: 0, right: 0, zIndex: 999, backgroundColor: '#F59E0B', paddingVertical: 5, alignItems: 'center' }} pointerEvents="none">
+          <Text style={{ fontSize: 11, fontWeight: '800', color: '#0D1117', letterSpacing: 1 }}>APERÇU — RIEN N'EST ENREGISTRÉ</Text>
+        </View>
+      )}
       {step !== 'login' && step !== 'welcome' && step !== 'goal' && (
         <LinearGradient colors={['#0B1628', '#060E1C', '#03080F']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       )}

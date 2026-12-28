@@ -1,0 +1,50 @@
+// Page d'aperçu : /onboarding?apercu=1 — « Bienvenue » + « Mesures », sans aucun enregistrement, et on recommence.
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium, devices } = require('playwright');
+
+const root = path.resolve(__dirname, '..', 'dist');
+const types = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
+const server = http.createServer((req, res) => {
+  let f = path.join(root, decodeURIComponent(req.url.split('?')[0]));
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html');
+  res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+}).listen(8094);
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
+  const errors = [];
+  const writes = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/*.supabase.co/**', (r) => {
+    const req = r.request();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method())) writes.push(req.method() + ' ' + req.url());
+    r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, contentType: 'application/json', body: '[]' });
+  });
+  const body = async () => page.evaluate(() => document.body.innerText);
+  const must = async (cond, msg) => { if (!cond) { console.error('ECHEC :', msg, '\nTexte :', JSON.stringify((await body()).slice(0, 200)), '\nErreurs JS :', errors); process.exit(1); } };
+
+  await page.goto('http://localhost:8094/onboarding?apercu=1', { waitUntil: 'load' });
+  await page.getByText('Bienvenue sur').waitFor({ timeout: 20000 }).catch(() => {});
+  let t = await body();
+  await must(t.includes('Bienvenue sur') && t.includes('APERÇU'), "l'aperçu doit ouvrir « Bienvenue » avec le bandeau APERÇU");
+
+  await page.getByText('Continuer', { exact: true }).click();
+  await page.getByText('Entre ton prénom pour continuer.').waitFor({ timeout: 5000 }).catch(() => {});
+  await must((await body()).includes('Entre ton prénom pour continuer.'), "sans prénom, l'aperçu doit bloquer comme la vraie inscription");
+
+  await page.getByPlaceholder('Ton prénom').fill('Essai');
+  await page.getByText('Continuer', { exact: true }).click();
+  await page.getByText('Tes mesures de départ').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Tes mesures de départ'), "après le prénom, l'aperçu doit montrer « Tes mesures de départ »");
+
+  await page.getByText("Passer pour l'instant").click();
+  await page.getByText('Bienvenue sur').waitFor({ timeout: 10000 }).catch(() => {});
+  await must((await body()).includes('Bienvenue sur'), "à la fin de l'aperçu, on doit revenir à « Bienvenue » pour recommencer");
+  await must((await page.getByPlaceholder('Ton prénom').inputValue()) === '', 'le formulaire doit être vide pour recommencer');
+  await must(writes.length === 0, "l'aperçu ne doit rien enregistrer : " + writes.join(' | '));
+
+  await browser.close(); server.close();
+  console.log("PREVIEW OK — Bienvenue, Mesures, retour au début, aucune donnée enregistrée.");
+})();
